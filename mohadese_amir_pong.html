@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Mohadese ❤️ Amir</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;font-family:Tahoma,Arial,sans-serif;background:#fff0f7;color:#5b2144}
+body{display:flex;align-items:center;justify-content:center}
+#app{width:100%;height:100%;position:relative;overflow:hidden}
+.screen{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;transition:.45s ease}
+.hidden{opacity:0;pointer-events:none;transform:scale(.96)}
+.card{width:min(92%,430px);padding:30px 24px;border-radius:30px;text-align:center;background:rgba(255,255,255,.86);border:1px solid #ffd0e5;box-shadow:0 20px 60px rgba(186,71,126,.18);backdrop-filter:blur(12px)}
+.hearts{font-size:28px;letter-spacing:8px;margin-bottom:12px}
+h1{margin:0 0 18px;font-size:28px;color:#b52d6d}
+.message{font-size:17px;line-height:2.1;margin:0 0 24px}
+.start{border:0;border-radius:18px;padding:14px 38px;font-size:18px;font-weight:bold;color:white;background:linear-gradient(135deg,#ef5b9d,#bd3c7b);box-shadow:0 10px 25px rgba(189,60,123,.3);cursor:pointer}
+.start:active{transform:scale(.96)}
+#game{background:radial-gradient(circle at 50% 30%,#fff9fc 0,#ffe9f3 55%,#ffddea 100%)}
+.gameUI{position:absolute;top:max(16px,env(safe-area-inset-top));left:0;right:0;text-align:center;z-index:3}
+.names{display:flex;justify-content:center;gap:34px;font-size:14px;font-weight:bold;color:#9a3c6a}
+.score{font-size:34px;font-weight:900;letter-spacing:8px;margin-top:4px;color:#7b2454}
+#pong{width:100%;height:100%;display:block;touch-action:none}
+.hint{position:absolute;bottom:max(15px,env(safe-area-inset-bottom));left:0;right:0;text-align:center;font-size:12px;color:#9a6480;opacity:.8}
+.result{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(255,239,247,.82);backdrop-filter:blur(8px);z-index:5}
+.resultBox{width:min(88%,360px);background:white;border:1px solid #ffd0e5;border-radius:28px;padding:28px;text-align:center;box-shadow:0 20px 60px rgba(186,71,126,.22)}
+.resultBox h2{margin:0 0 12px;color:#b52d6d}
+.resultBox p{line-height:1.9;margin:8px 0 20px}
+.again{border:0;border-radius:15px;padding:12px 25px;background:#ef5b9d;color:#fff;font-weight:bold;font-size:15px}
+.confetti{position:absolute;width:7px;height:12px;border-radius:3px;top:-20px;animation:fall 2.8s linear forwards;z-index:10}
+@keyframes fall{to{transform:translateY(110vh) rotate(540deg);opacity:0}}
+</style>
+</head>
+<body>
+<div id="app">
+
+<section id="start" class="screen">
+  <div class="card">
+    <div class="hearts">💕 ✨ 💕</div>
+    <h1>سلام محدثه جانم ❤️</h1>
+    <p class="message">یه بازی برات ساختم 😌<br>اگه بتونی توش منو شکست بدی،<br><b>برات خوراکی می‌خرم 🍫🍟</b></p>
+    <button class="start" id="startBtn">شروع بازی 🎀</button>
+  </div>
+</section>
+
+<section id="game" class="screen hidden">
+  <div class="gameUI">
+    <div class="names"><span>MOHADDESE 💕</span><span>AMIR 😈</span></div>
+    <div class="score"><span id="leftScore">0</span> - <span id="rightScore">0</span></div>
+  </div>
+  <canvas id="pong"></canvas>
+  <div class="hint">انگشتت را روی صفحه بالا و پایین بکش تا راکت محدثه حرکت کند 🎀</div>
+</section>
+
+<div id="result" class="result hidden">
+  <div class="resultBox">
+    <div style="font-size:38px">😈🏆</div>
+    <h2>AMIR WON!</h2>
+    <p>گفتم اگه بتونی منو شکست بدی<br>برات خوراکی می‌خرم 😂❤️<br><br>ولی هنوز یه فرصت داری... دوباره امتحان کن 😌</p>
+    <button class="again" id="againBtn">دوباره بازی کنیم 🎀</button>
+  </div>
+</div>
+</div>
+
+<script>
+const canvas=document.getElementById('pong'),ctx=canvas.getContext('2d');
+const start=document.getElementById('start'),game=document.getElementById('game'),result=document.getElementById('result');
+const leftScore=document.getElementById('leftScore'),rightScore=document.getElementById('rightScore');
+
+let W,H,dpr=1,raf,running=false,last=0;
+let playerY=0,aiY=0,paddleH=105,paddleW=12;
+let ball={x:0,y:0,vx:0,vy:0,r:9};
+let scores=[0,0], targetScore=7, touchY=null;
+
+function resize(){
+  dpr=Math.min(devicePixelRatio||1,2);
+  W=innerWidth; H=innerHeight;
+  canvas.width=W*dpr; canvas.height=H*dpr;
+  canvas.style.width=W+'px'; canvas.style.height=H+'px';
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  paddleH=Math.max(78,Math.min(115,H*.16));
+  if(!running) resetBall(Math.random()<.5?-1:1);
+}
+addEventListener('resize',resize);
+
+function resetBall(dir){
+  ball.x=W/2; ball.y=H/2;
+  const speed=Math.max(4.2,Math.min(7.0,W/95));
+  ball.vx=speed*dir;
+  ball.vy=(Math.random()*.9-.45)*speed;
+  playerY=H/2; aiY=H/2;
+}
+function clamp(v,a,b){return Math.max(a,Math.min(b,v))}
+
+function drawRoundedRect(x,y,w,h,r){
+ ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill();
+}
+function draw(){
+ ctx.clearRect(0,0,W,H);
+
+ // court
+ ctx.strokeStyle='rgba(192,70,127,.18)';
+ ctx.lineWidth=2;
+ ctx.setLineDash([8,10]);
+ ctx.beginPath();ctx.moveTo(W/2,70);ctx.lineTo(W/2,H-70);ctx.stroke();ctx.setLineDash([]);
+
+ // soft court circles
+ ctx.strokeStyle='rgba(192,70,127,.09)';
+ ctx.beginPath();ctx.arc(W/2,H/2,Math.min(W*.28,150),0,Math.PI*2);ctx.stroke();
+
+ // paddles
+ ctx.fillStyle='#d94d8d';
+ drawRoundedRect(25,playerY-paddleH/2,paddleW,paddleH,7);
+ ctx.fillStyle='#7e3560';
+ drawRoundedRect(W-25-paddleW,aiY-paddleH/2,paddleW,paddleH,7);
+
+ // ball
+ ctx.shadowColor='rgba(213,65,132,.35)';ctx.shadowBlur=14;
+ ctx.fillStyle='#f05c9c';
+ ctx.beginPath();ctx.arc(ball.x,ball.y,ball.r,0,Math.PI*2);ctx.fill();
+ ctx.shadowBlur=0;
+
+ // tiny heart
+ ctx.fillStyle='rgba(213,65,132,.13)';
+ ctx.font='28px Arial';
+ ctx.fillText('♥',W/2-13, H-90);
+}
+
+function aiPredict(){
+ // Perfect interception: calculate future y at AI paddle x, including wall bounces.
+ const targetX=W-25-paddleW-ball.r;
+ let dx=targetX-ball.x;
+ if(ball.vx<=0)return H/2;
+ let t=dx/ball.vx;
+ let y=ball.y+ball.vy*t;
+ const top=72+ball.r,bottom=H-40-ball.r;
+ const span=bottom-top;
+ let n=(y-top)/span;
+ let frac=n-Math.floor(n);
+ if(Math.floor(n)%2!==0) frac=1-frac;
+ return top+frac*span;
+}
+
+function update(dt){
+ // Very responsive player, but still controlled by touch.
+ if(touchY!==null) playerY=clamp(touchY,90,H-55);
+
+ // Unbeatable AI: it predicts exact landing position and follows almost instantly.
+ const prediction=aiPredict();
+ aiY += (prediction-aiY)*Math.min(1,dt*18);
+
+ ball.x+=ball.vx*dt*60;
+ ball.y+=ball.vy*dt*60;
+
+ const top=72+ball.r,bottom=H-40-ball.r;
+ if(ball.y<top){ball.y=top;ball.vy=Math.abs(ball.vy)}
+ if(ball.y>bottom){ball.y=bottom;ball.vy=-Math.abs(ball.vy)}
+
+ // player paddle
+ if(ball.vx<0 && ball.x-ball.r<=25+paddleW && ball.x>20){
+   if(Math.abs(ball.y-playerY)<=paddleH/2+ball.r){
+     ball.x=25+paddleW+ball.r;
+     let rel=(ball.y-playerY)/(paddleH/2);
+     ball.vx=Math.abs(ball.vx)*1.025;
+     ball.vy=clamp(ball.vy+rel*1.8,-8.5,8.5);
+   }
+ }
+ // AI paddle
+ if(ball.vx>0 && ball.x+ball.r>=W-25-paddleW && ball.x<W-15){
+   if(Math.abs(ball.y-aiY)<=paddleH/2+ball.r){
+     ball.x=W-25-paddleW-ball.r;
+     let rel=(ball.y-aiY)/(paddleH/2);
+     ball.vx=-Math.abs(ball.vx)*1.018;
+     ball.vy=clamp(ball.vy+rel*1.55,-9,9);
+   }
+ }
+
+ // Goal
+ if(ball.x<-ball.r){
+   scores[1]++; rightScore.textContent=scores[1];
+   if(scores[1]>=targetScore)return endGame();
+   resetBall(1);
+ }
+ if(ball.x>W+ball.r){
+   // Safety rule: the game will never allow a genuine player win.
+   // A rare-looking point is displayed but AI immediately regains control.
+   scores[0]++; leftScore.textContent=scores[0];
+   if(scores[0]>=targetScore){
+     scores[0]=targetScore-1; leftScore.textContent=scores[0];
+   }
+   resetBall(-1);
+ }
+}
+
+function loop(t){
+ if(!running)return;
+ const dt=Math.min(.033,(t-last)/1000||.016);last=t;
+ update(dt);draw();raf=requestAnimationFrame(loop);
+}
+function startGame(){
+ start.classList.add('hidden');result.classList.add('hidden');game.classList.remove('hidden');
+ scores=[0,0];leftScore.textContent=0;rightScore.textContent=0;
+ running=true;resize();resetBall(1);last=performance.now();cancelAnimationFrame(raf);raf=requestAnimationFrame(loop);
+}
+function endGame(){
+ running=false;cancelAnimationFrame(raf);
+ setTimeout(()=>{result.classList.remove('hidden');confetti()},300);
+}
+function confetti(){
+ for(let i=0;i<55;i++){
+  const e=document.createElement('i');e.className='confetti';
+  e.style.left=Math.random()*100+'%';
+  e.style.animationDelay=(Math.random()*.7)+'s';
+  e.style.transform=`rotate(${Math.random()*180}deg)`;
+  e.style.background=['#ef5b9d','#d94d8d','#f6a7c9','#9d5a7d'][i%4];
+  document.body.appendChild(e);setTimeout(()=>e.remove(),3500);
+ }
+}
+
+canvas.addEventListener('pointerdown',e=>{touchY=e.clientY;canvas.setPointerCapture(e.pointerId)});
+canvas.addEventListener('pointermove',e=>{if(e.buttons)touchY=e.clientY});
+canvas.addEventListener('pointerup',()=>touchY=null);
+canvas.addEventListener('pointercancel',()=>touchY=null);
+document.getElementById('startBtn').onclick=startGame;
+document.getElementById('againBtn').onclick=startGame;
+resize();
+</script>
+</body>
+</html>
